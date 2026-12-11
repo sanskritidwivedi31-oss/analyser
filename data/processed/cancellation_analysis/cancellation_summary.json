@@ -1,0 +1,71 @@
+{
+  "totals": {
+    "method_A_total_sales": 20533741.917999998,
+    "method_B_total_sales": 19068064.688,
+    "difference_B_minus_A": -1465677.2299999967,
+    "difference_pct_of_A": -7.137896423618607,
+    "matched_cancellation_value": -785046.3800000001,
+    "unmatched_cancellation_value": -680630.85,
+    "unmatched_policy": "include"
+  },
+  "summary": {
+    "rows_input_after_overlap_removal": 1044848,
+    "cross_sheet_overlap": {
+      "applied": true,
+      "rows_dropped": 22523,
+      "overlap_window": [
+        "2010-12-01 08:26:00",
+        "2010-12-09 20:01:00"
+      ],
+      "later_sheet_rows_in_window_not_matched": 0
+    },
+    "non_product_rows_flagged": 5830,
+    "non_product_rows_excluded": 0,
+    "valid_sale_lines": 1019654,
+    "cancellation_lines_total": 19165,
+    "cancellation_invoices": 8292,
+    "cancellation_lines_supported": 19164,
+    "cancellation_lines_unsupported_excluded": 1,
+    "non_cancellation_lines_excluded_as_invalid": 6029,
+    "cancel_match_status_lines": {
+      "matched": 16147,
+      "unmatched": 2895,
+      "partial": 122
+    },
+    "unmatched_reasons_lines": {
+      "no_prior_purchase_found": 2177,
+      "no_customer_id": 718,
+      "units_exceed_prior_purchases": 122
+    },
+    "cancelled_units_total": 478964.0,
+    "cancelled_units_matched": 452727.0,
+    "cancelled_units_unmatched": 26237.0,
+    "products_total": 4760,
+    "products_rank_changed": 4725,
+    "products_with_cancellations": 2898,
+    "products_negative_sales_B": 29,
+    "spearman_rank_correlation_A_vs_B": 0.994142207409162
+  },
+  "assumptions": [
+    "Line sales = Quantity x Price. Product = StockCode (upper-cased and stripped, so '85123a' and '85123A' are one product). The displayed description is the most frequent non-null description for that StockCode.",
+    "A cancellation is any row whose Invoice (as text, upper-cased) starts with 'C'.",
+    "Method A uses non-cancellation rows with Quantity > 0 and Price > 0. Non-'C' rows with negative quantity or zero/negative price (adjustments, write-offs, free items) are NOT sales and NOT cancellations; they are excluded from both methods and only counted in the summary.",
+    "A cancellation line is 'supported' (eligible for Method B) only if Quantity < 0 and Price > 0. Other 'C' lines are excluded from Method B and counted as unsupported.",
+    "The dataset has no field linking a cancellation to its original invoice, so matching is inferred: same Customer ID + same StockCode, with the original purchase dated on or before the cancellation. Each original unit can be cancelled at most once (units are allocated against a remaining-quantity ledger, most recent prior purchase first).",
+    "Cancellation value uses the cancellation line's own Price (the recorded refund), not the original line's price.",
+    "Cancellation lines with no Customer ID, with no earlier purchase of the product by that customer in the data, or whose units exceed what the ledger still holds, are 'unmatched' (fully or for the excess units).",
+    "unmatched_policy='include' (default): unmatched units still reduce Method B, because the record itself is a negative sale. unmatched_policy='matched_only': only the matched units reduce Method B. Matched and unmatched impact are always reported in separate columns, so either view can be read from the same table.",
+    "Double counting is prevented structurally: Method A contains only non-'C' rows, the cancellation set contains only 'C' rows, and Method B = Method A + cancellation values, so a line can never enter twice. The ledger stops a unit from being cancelled twice in the matched figures. Run-time assertions check disjointness and reconciliation.",
+    "If the input has a '_sheet' column (as produced by load_raw_dataset for the two-worksheet Excel file), rows of later sheets that are identical to rows of the first sheet inside the date range both sheets cover are dropped once, so overlapping periods are not counted twice. Repeats inside one sheet are kept (they may be genuine repeated lines)."
+  ],
+  "limitations": [
+    "Matching is inferential (no invoice reference exists). Matched vs unmatched is an approximation; totals for Method B under 'include' do not depend on matching, only the matched/unmatched split does.",
+    "Originals that happened before the dataset's first date cannot be seen, so early cancellations will often look unmatched even if a real original exists.",
+    "Customers without a Customer ID cannot be matched at all.",
+    "Cancellations may be partial refunds, price corrections or restocking events rather than returns of a specific sale; the data does not say.",
+    "Method B is net of recorded cancellations, not a measure of true profit or revenue after returns outside this dataset.",
+    "Non-product codes (postage, fees, manual adjustments, gift vouchers) are flagged with a configurable list (NON_PRODUCT_CODES) and kept by default. They can distort product rankings; review the flag, or set exclude_non_product=True.",
+    "Rank ties share the lowest rank ('min' method). Products with zero sales in a method tie at the bottom of that ranking.",
+    "Exact duplicate rows inside one sheet are not removed here; apply the Task 2 duplicate decision before calling analyze() if you want them excluded."
+  ]
+}
